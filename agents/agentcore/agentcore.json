@@ -14,7 +14,7 @@
       "build": "Container",
       "entrypoint": "main.py",
       "codeLocation": "app/agents/",
-      "runtimeVersion": "PYTHON_3_14",
+      "runtimeVersion": "PYTHON_3_13",
       "networkMode": "PUBLIC",
       "protocol": "AGUI"
     }

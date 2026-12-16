@@ -1,0 +1,286 @@
+{
+  "top1": 18,
+  "top5": 20,
+  "rows": [
+    {
+      "id": "q01",
+      "expected": "doc-15",
+      "docs": [
+        "doc-15",
+        "doc-15",
+        "doc-15",
+        "doc-25",
+        "doc-15"
+      ],
+      "sec": 0.78,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q02",
+      "expected": "doc-44",
+      "docs": [
+        "doc-44",
+        "doc-44",
+        "doc-03",
+        "doc-05",
+        "doc-45"
+      ],
+      "sec": 0.48,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q03",
+      "expected": "doc-34",
+      "docs": [
+        "doc-34",
+        "doc-34",
+        "doc-38",
+        "doc-40",
+        "doc-47"
+      ],
+      "sec": 0.84,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q04",
+      "expected": "doc-37",
+      "docs": [
+        "doc-37",
+        "doc-37",
+        "doc-37",
+        "doc-37",
+        "doc-37"
+      ],
+      "sec": 0.61,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q05",
+      "expected": "doc-27",
+      "docs": [
+        "doc-27",
+        "doc-27",
+        "doc-27",
+        "doc-27",
+        "doc-33"
+      ],
+      "sec": 0.51,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q06",
+      "expected": "doc-51",
+      "docs": [
+        "doc-03",
+        "doc-51",
+        "doc-47",
+        "doc-51",
+        "doc-05"
+      ],
+      "sec": 0.46,
+      "top1": false,
+      "top5": true
+    },
+    {
+      "id": "q07",
+      "expected": "doc-46",
+      "docs": [
+        "doc-46",
+        "doc-46",
+        "doc-46",
+        "doc-46",
+        "doc-41"
+      ],
+      "sec": 0.47,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q08",
+      "expected": "doc-45",
+      "docs": [
+        "doc-45",
+        "doc-45",
+        "doc-45",
+        "doc-45",
+        "doc-45"
+      ],
+      "sec": 0.46,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q09",
+      "expected": "doc-06",
+      "docs": [
+        "doc-06",
+        "doc-06",
+        "doc-06",
+        "doc-06",
+        "doc-06"
+      ],
+      "sec": 0.55,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q10",
+      "expected": "doc-08",
+      "docs": [
+        "doc-08",
+        "doc-08",
+        "doc-08",
+        "doc-05",
+        "doc-08"
+      ],
+      "sec": 0.51,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q11",
+      "expected": "doc-09",
+      "docs": [
+        "doc-09",
+        "doc-07",
+        "doc-09",
+        "doc-50",
+        "doc-01"
+      ],
+      "sec": 0.52,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q12",
+      "expected": "doc-01",
+      "docs": [
+        "doc-01",
+        "doc-01",
+        "doc-01",
+        "doc-02",
+        "doc-01"
+      ],
+      "sec": 0.5,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q13",
+      "expected": "doc-58",
+      "docs": [
+        "doc-58",
+        "doc-58",
+        "doc-58",
+        "doc-58",
+        "doc-58"
+      ],
+      "sec": 0.45,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q14",
+      "expected": "doc-25",
+      "docs": [
+        "doc-45",
+        "doc-05",
+        "doc-49",
+        "doc-03",
+        "doc-25"
+      ],
+      "sec": 0.48,
+      "top1": false,
+      "top5": true
+    },
+    {
+      "id": "q15",
+      "expected": "doc-18",
+      "docs": [
+        "doc-18",
+        "doc-18",
+        "doc-18",
+        "doc-18",
+        "doc-40"
+      ],
+      "sec": 0.43,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q16",
+      "expected": "doc-41",
+      "docs": [
+        "doc-41",
+        "doc-41",
+        "doc-41",
+        "doc-41",
+        "doc-18"
+      ],
+      "sec": 0.44,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q17",
+      "expected": "doc-54",
+      "docs": [
+        "doc-54",
+        "doc-54",
+        "doc-54",
+        "doc-33",
+        "doc-54"
+      ],
+      "sec": 0.56,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q18",
+      "expected": "doc-38",
+      "docs": [
+        "doc-38",
+        "doc-38",
+        "doc-45",
+        "doc-03",
+        "doc-40"
+      ],
+      "sec": 0.49,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q19",
+      "expected": "doc-50",
+      "docs": [
+        "doc-50",
+        "doc-50",
+        "doc-07",
+        "doc-17",
+        "doc-40"
+      ],
+      "sec": 0.64,
+      "top1": true,
+      "top5": true
+    },
+    {
+      "id": "q20",
+      "expected": "doc-04",
+      "docs": [
+        "doc-04",
+        "doc-04",
+        "doc-04",
+        "doc-04",
+        "doc-04"
+      ],
+      "sec": 0.48,
+      "top1": true,
+      "top5": true
+    }
+  ]
+}
