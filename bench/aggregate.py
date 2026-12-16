@@ -36,7 +36,8 @@ def fmt(x: float | None, d: int = 1) -> str:
 
 
 def main() -> None:
-    rows = list(csv.DictReader(open(sys.argv[1], encoding="utf-8")))
+    with open(sys.argv[1], encoding="utf-8") as fp:
+        rows = list(csv.DictReader(fp))
     by = defaultdict(list)
     for r in rows:
         by[r["pattern"]].append(r)
