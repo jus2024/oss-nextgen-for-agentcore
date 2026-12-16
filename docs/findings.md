@@ -93,3 +93,40 @@
 ## F-14 OCU 0 からの初回検索（Retrieve）の待ち時間（段階 1 の実測）
 
 - 何が起きたか: 15 分アイドル後の初回 Retrieve が 12.6〜16.2 秒かかった（5 回、中央値 13.7 秒）。2 回目以降は約 0.5 秒。先行記事の 13〜16 秒と同水準。詳細は `docs/results/stage1_summary.md`。
+
+## F-15 `agentcore deploy` が、同名プロジェクトの既存スタックを上書きした（要注意）
+
+- 何が起きたか: CloudFormation のスタック名は `AgentCore-<プロジェクト名>-<ターゲット名>` で決まる。`agentcore create` で Project name=`agents`、ターゲットを既定の `default` にしたところ、同じアカウント・リージョンにあった別プロジェクトのスタック `AgentCore-agents-default`（以前の検証の残骸）と名前が一致した。`agentcore deploy` はこのスタックを更新し、片付け段階で既存のランタイム 2 つ（`AWSMCPAgent`、`AWSMCPAgentProd`）を削除した。スタックが `UPDATE_COMPLETE_CLEANUP_IN_PROGRESS` になってからは取り消せない。
+- `agentcore deploy --dry-run` は「Check stack status ✓」と表示するだけで、既存スタックの更新になることは示さなかった。
+- 回避策: プロジェクト名を一意にする（この検証では `nextgenwarmup`。スタック `AgentCore-nextgenwarmup-default`、ランタイム `nextgenwarmup_agents`）。デプロイ前に `aws cloudformation describe-stacks --stack-name AgentCore-<name>-<target>` で、スタックが存在しないことを確認する。
+- 影響: 旧スタック `AgentCore-agents-default` には、誤って作られた検証用ランタイム `agents_agents` が残っている。所有者の確認待ちのため、現時点では触っていない。
+
+## F-16 `agentcore` の CDK プロジェクトで、CLI とライブラリのバージョンが合わない
+
+- 何が起きたか: 生成時の `aws-cdk-lib` が `^2.248.0` で、解決された 2.279.0 が CLI（`aws-cdk` 2.1126.0）より新しかった。
+
+  ```
+  CDK synth failed: This AWS CDK Toolkit is not compatible with the AWS CDK library used by your application. Please upgrade to the latest version.
+  (Cloud assembly schema version mismatch: Maximum schema version supported is 54.x.x, but found 55.0.0. You need at least CLI version 2.1149.0 to read this manifest.
+  ```
+- 補足: `agentcore deploy` は、プロジェクトの `node_modules/aws-cdk` ではなく CLI に同梱のツールキットを使うようで、`aws-cdk` を更新しても直らなかった。
+- 回避策: `aws-cdk-lib` を `2.257.0` に固定した（`@aws/agentcore-cdk` が要求する下限）。
+
+## F-17 `agentcore create` の `.gitignore` は `deployed-state.json` を追跡対象にしている
+
+- 何が起きたか: `agents/agentcore/.gitignore` に `!.cli/deployed-state.json` があり、デプロイ後のランタイム ARN、ロール ARN（アカウント ID を含む）がコミットされる。
+- 回避策: 否定ルールを削除した。誤ってコミットしたものは、push 前に履歴から取り除いた。
+
+## F-18 生成テンプレートの AG-UI サーバーでは `add_async_task` がそのまま使えない
+
+- 何が起きたか: `agentcore create`（AG-UI）が作る `main.py` は ag-ui-strands の `create_strands_app`（FastAPI）で、`BedrockAgentCoreApp` を使わない。`add_async_task` / `complete_async_task` は `BedrockAgentCoreApp` のメソッドで、HealthyBusy の判定は `BedrockAgentCoreApp` の `/ping` が行う。
+- 回避策: `BedrockAgentCoreApp` のインスタンスをタスク追跡にだけ使い、FastAPI 側の `/ping` で `core.get_current_ping_status()` を返すようにした（`create_strands_app(..., ping_path=None)`）。
+- 確認: AgentCore Runtime 上で、ウォームアップ中は `/ping` が `HealthyBusy`（`tasks: 1`）、完了後に `Healthy` に戻った（`ping_status` イベントを CloudWatch Logs で確認）。init の応答（3.6 秒）を返した後もダミー検索は完走した（`Async task completed: kb_warmup (… Duration: 18.69s)`）。
+
+## F-19 ランタイムの `/ping` は約 2 秒おきに呼ばれる
+
+- 何が起きたか: CloudWatch Logs に `GET /ping` が約 2 秒間隔で出る。応答の中身は記録されないので、HealthyBusy を確かめるには状態の遷移を自分でログに出す必要がある。
+
+## F-20 init と発話は、同じ runtimeSessionId なら同じ microVM で処理された
+
+- 何が起きたか: `invoke_agent_runtime` の `runtimeSessionId` を AG-UI の `threadId` と同じ値（33 文字以上）にすると、init、各発話、status の応答に含めたプロセス識別子（`boot_id`）がすべて一致した。ウォームアップ状態（プロセス内メモリ）もセッション内で引き継がれた。
