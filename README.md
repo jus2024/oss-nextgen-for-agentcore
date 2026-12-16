@@ -1,228 +1,129 @@
-# Amplify Gen 2 業務 Web アプリテンプレート
+# AgentCore × OpenSearch Serverless NextGen ウォームアップ検証
 
-AWS Amplify Gen 2 を中核にした業務 Web アプリケーション用のスターターテンプレートです。
-オプションで Strands Agents による AI エージェント機能を追加できます。
+OpenSearch Serverless NextGen（scale to zero）を Bedrock Knowledge Bases のベクトルストアにし、AgentCore Runtime 上の Strands エージェントから検索する。OCU が 0 のときの初回検索の待ち時間を、エージェント側のウォームアップ（事前のダミー検索）で隠せるかを計測する。
 
-## 技術スタック
+土台はテンプレート kiro-amplify-template-v2（Next.js + Amplify Gen 2 + CopilotKit + AG-UI + AgentCore CLI + Strands Agents）。
 
-| レイヤー | 技術 |
-|---------|------|
-| フロントエンド | Next.js + TypeScript |
-| バックエンド | AWS Amplify Gen 2 |
-| エージェント UI（任意） | CopilotKit（`@copilotkit/react-core/v2`）+ AG-UI プロトコル |
-| エージェント（任意） | Python 3.12〜3.13 / Strands Agents SDK + ag-ui-strands |
-| エージェント実行基盤（任意） | Amazon Bedrock AgentCore Runtime |
-| エージェント管理（任意） | AgentCore CLI (`@aws/agentcore`) |
-| ホスティング | Amplify Hosting |
-| IDE 支援 | Kiro + Agent Toolkit for AWS |
+- 結果: [docs/results/](docs/results/)（CSV と集計表）
+- 遭遇した事象と回避策: [docs/findings.md](docs/findings.md)
+- 仕様: [.kiro/specs/nextgen-warmup/](.kiro/specs/nextgen-warmup/)
 
-## ディレクトリ構成
+## 構成
 
 ```
-src/                    # フロントエンド（Next.js App Router）
-  app/api/copilotkit/   # CopilotKit Runtime API Route（SigV4 → AgentCore プロキシ）
-  lib/agent/            # CopilotProvider（認証 + CopilotKit 接続）
-  components/agent/     # AgentChatSection（CopilotChat UI）
-amplify/                # Amplify Gen 2 バックエンド定義
-agents/                 # エージェント（任意、AgentCore CLI 管理）
-  agentcore/            # AgentCore CLI 設定
-  app/                  # エージェントコード
-docs/                   # 詳細ドキュメント
-.kiro/                  # Kiro ワークスペース設定
-.github/                # CI/CD
+ブラウザ（CopilotKit、モード切替、init、所要時間とウォームアップ状態の表示）
+  → Next.js API Route（Amplify Hosting、SigV4。/api/copilotkit と /api/warmup）
+    → AgentCore Runtime（Strands エージェント、AG-UI、tools: search_kb / warm_up_kb）
+      → Bedrock Knowledge Base（Titan Text Embeddings V2、1024 次元）
+        → OpenSearch Serverless NextGen（コレクショングループ: OCU 0〜4、VECTORSEARCH）
+S3（合成文書 60 件）→ KB 同期
 ```
 
----
+ウォームアップのモード（AG-UI の `forwardedProps.warmupMode`）:
 
-## クイックスタート
+| モード | 動作 |
+|---|---|
+| `none` | ウォームアップなし（基準） |
+| `fixed` | 画面を開いた時点の init と、最初の発話の受信時に起動 |
+| `agent` | 会話から KB を使いそうだとエージェントが判断した時点で、`warm_up_kb` を自分で呼ぶ |
 
-### Web アプリを動かす（全員共通、5 分）
+ウォームアップは AgentCore の非同期タスク（`add_async_task` / `complete_async_task`）で実行し、実行中は `/ping` が `HealthyBusy` を返す。同じセッションでは、直近の発火から 8 分以内は再発火しない（`WARMUP_DEDUP_MINUTES`）。
+
+## ディレクトリ
+
+```
+scripts/                 環境作成（setup_env.py）、teardown.py、create_budget.py、amplify_compute_role.py
+  corpus/                合成コーパス・質問・シナリオの生成
+data/                    生成済みコーパス（60 件）、questions.json（20 件）、scenarios.json（10 本）
+agents/                  AgentCore CLI プロジェクト（nextgenwarmup）
+  app/agents/kbsearch/   検索バックエンド（retrieve / opensearch）、ウォームアップ、AG-UI エージェント
+bench/                   計測ドライバ（driver.py）、検索の正解率（eval_retrieval.py）、集計（aggregate.py）
+src/                     Web 画面（トップページ）と API Route
+docs/results/            計測結果
+```
+
+## 再現手順
+
+前提: us-west-2 のみ。AWS 認証情報、Python 3.13、uv、Node.js 20 以上、Docker、AgentCore CLI（`npm i -g @aws/agentcore`）。全リソースに tag `project=nextgen-warmup` を付ける。
+
+### 0. 予算アラート
 
 ```bash
-git clone <リポジトリURL>
-cd <プロジェクト名>
-npm ci
+uv venv scripts/.venv && uv pip install -p scripts/.venv -r scripts/requirements.txt
+BUDGET_EMAIL=<YOUR_EMAIL> scripts/.venv/bin/python scripts/create_budget.py --limit 40
 ```
 
-ターミナルを2つ開いて:
+### 1. 検索環境（NextGen + KB）
 
 ```bash
-# ターミナル 1: Amplify sandbox 起動（初回は数分）
-npx ampx sandbox
-
-# ターミナル 2: 開発サーバー起動
-npm run dev
+scripts/.venv/bin/python scripts/corpus/generate_corpus.py   # data/ を生成（シード固定）
+scripts/.venv/bin/python scripts/setup_env.py --dry-run
+scripts/.venv/bin/python scripts/setup_env.py                # 状態は .state/env.json（コミットしない）
 ```
 
-`http://localhost:3000/sample` で Todo リストが動けば成功です。
+作成順: S3 → 暗号化・ネットワークポリシー → コレクショングループ（NEXTGEN、OCU 0〜4）→ コレクション → KB ロール → データアクセスポリシー → インデックス（SigV4 PUT、engine / mode なし）→ KB → データソース → 同期 → `_count` 安定待ち。
 
----
-
-### エージェントを動かす（任意）
-
-エージェント機能は段階的に試せます。Web アプリとの結合にはデプロイが必要ですが、エージェント単体はローカルで確認できます。
-
-#### Step 1: エージェントプロジェクトを作成する
-
-リポジトリルートで AgentCore CLI を使ってエージェントプロジェクトを生成します。
+### 2. 検索の確認（A1）
 
 ```bash
-# AgentCore CLI インストール（未インストールの場合）
-npm install -g @aws/agentcore
-
-# リポジトリルートで実行
-agentcore create
+agents/app/agents/.venv/bin/python bench/eval_retrieval.py
 ```
 
-対話 UI で以下を選択:
-- Project name: **`agents`**
-- Add agent: **Yes**
-- Agent name: 任意（例: `my_agent`）
-- Type: **Create new agent**
-- Language: **Python**
-- Build: **Container**
-- Protocol: **AG-UI**
-- Framework: **Strands Agents SDK**
-- Model: **Amazon Bedrock**
-- Memory: **None**（サンプルでは不要）
-- Advanced: スキップ（JWT 認証は不要 — SigV4 を使用）
-
-#### Step 2: エージェントをローカルで試す
-
-生成されたエージェントの動作確認:
+### 3. エージェント
 
 ```bash
-cd agents
-agentcore dev
+cd agents/app/agents && uv sync && cd -
+# ローカル（agentcore dev はコンテナ。Docker が必要）
+cd agents && agentcore dev -l --skip-deploy -b
 ```
 
-ブラウザで `http://localhost:8080/invocations` を開くと、Dev 用の AI チャット画面が表示されます（Docker が起動している必要があります）。
-
-別ターミナルから curl で直接リクエストを送ることもできます:
+デプロイ前に、スタック名 `AgentCore-nextgenwarmup-default` が既存でないことを確認する（findings F-15）。
 
 ```bash
-curl -N -X POST http://localhost:8080/invocations \
-  -H "Content-Type: application/json" \
-  -H "X-Agentcore-Local: true" \
-  -d '{
-    "threadId": "test-1",
-    "runId": "run-1",
-    "prompt": "1+2は？",
-    "messages": [{"id": "m1", "role": "user", "content": "1+2は？"}],
-    "tools": [], "context": [], "state": {}, "forwardedProps": {}
-  }'
+aws cloudformation describe-stacks --stack-name AgentCore-nextgenwarmup-default --region us-west-2   # 存在しないこと
+# agents/agentcore/aws-targets.json に account と region（us-west-2）を設定（コミットしない）
+cd agents && agentcore deploy --dry-run --yes && agentcore deploy --yes
 ```
 
-AG-UI イベント（`RUN_STARTED`, `TEXT_MESSAGE_CONTENT`, `RUN_FINISHED`）が返れば成功です。
+LLM は `MODEL_ID`（既定 `global.anthropic.claude-sonnet-4-6`）で切り替える。
 
-#### Step 3: Web アプリとエージェントを接続する（要デプロイ）
-
-ローカルでの結合テストはできません（SigV4 署名に Amplify Hosting のコンピューティングロールが必要なため）。接続には以下の手順が必要です:
-
-1. **Amplify Hosting にリポジトリ接続** → Web アプリ + Cognito をデプロイ
-2. **AgentCore Runtime にデプロイ** → `cd agents && agentcore deploy`
-3. **コンピューティングロールに権限追加** → `bedrock-agentcore:InvokeAgentRuntime` ポリシーをアタッチ
-4. **環境変数を設定** → Amplify コンソールで `NEXT_PUBLIC_AGENTCORE_RUNTIME_ARN` を設定
-5. **再デプロイ** → 環境変数反映のためビルドをトリガー
-
-詳細な手順は [docs/deployment.md](docs/deployment.md) を参照してください。
-
-**接続の仕組み:**
-
-```
-ブラウザ (CopilotKit + Cognito トークン)
-  → /api/copilotkit (Next.js API Route, Amplify Hosting SSR Lambda)
-    → CopilotRuntime + ExperimentalEmptyAdapter
-      → HttpAgent (SigV4 署名、コンピューティングロールの権限で署名)
-        → AgentCore Runtime (IAM 認証, AG-UI プロトコル)
-```
-
----
-
-## 更新時のデプロイ
-
-### Web アプリの更新
+### 4. 計測
 
 ```bash
-git push origin <ブランチ名>
+# 段階 1: ローカル、ウォームアップなしの初回検索（5 回）
+nohup agents/app/agents/.venv/bin/python bench/driver.py --run a2 --target local --patterns none --trials 5 \
+  > bench/state/a2.log 2>&1 &
+
+# 段階 2: AgentCore Runtime、3 パターン × 20 試行（各試行の前に 15 分アイドル）
+nohup agents/app/agents/.venv/bin/python bench/driver.py --run stage2 --target runtime \
+  --patterns none,fixed,agent --trials 20 --idle-wait-minutes 15 --think-seconds 3 \
+  > bench/state/stage2.log 2>&1 &
+
+# 集計
+agents/app/agents/.venv/bin/python bench/aggregate.py docs/results/stage2.csv > docs/results/stage2_summary.md
 ```
 
-Amplify Hosting が自動デプロイします。
+途中で止まっても、同じコマンドを再実行すると完了済みの試行を飛ばして再開する（`bench/state/<run>.json`）。見積り OCU 費用が $32（$40 の 8 割）を超えそうになると止まる。
 
-### エージェントの更新
+### 5. Web 画面（Amplify Hosting）
+
+1. Amplify コンソールで、このリポジトリのブランチを us-west-2 のアプリとして接続する。
+2. 環境変数 `NEXT_PUBLIC_AGENTCORE_RUNTIME_ARN` を設定する（ビルド時に埋め込まれるため、ビルド前に設定する）。
+3. コンピューティングロールを作り、アプリに割り当てる（IAM 変更。内容を確認してから実行）。
+
+   ```bash
+   scripts/.venv/bin/python scripts/amplify_compute_role.py                                  # 内容の確認
+   scripts/.venv/bin/python scripts/amplify_compute_role.py --execute --app-id <AMPLIFY_APP_ID>
+   ```
+4. 再デプロイする。
+
+## 後片付け
 
 ```bash
-cd agents
-agentcore deploy
+scripts/.venv/bin/python scripts/teardown.py                       # 削除対象の確認
+scripts/.venv/bin/python scripts/teardown.py --execute [--amplify-app-id <AMPLIFY_APP_ID>]
 ```
 
-### 両方を更新する場合
+## 費用の実績
 
-エージェント → フロントエンドの順にデプロイしてください。
-
----
-
-## お片付け（リソース削除）
-
-```bash
-# 1. AgentCore Runtime の削除
-cd agents
-agentcore remove all --yes
-agentcore deploy
-
-# 2. Amplify Hosting の削除（コンソールから）
-# AWS コンソール → Amplify → アプリを削除
-
-# 3. sandbox の停止（残っている場合）
-npx ampx sandbox delete
-```
-
----
-
-## ブランチ戦略
-
-| ブランチ | 用途 |
-|---------|------|
-| `main` | 本番向け |
-| `develop` | 統合ブランチ |
-| `feature/*` | 実装作業用 |
-
-## CI/CD
-
-| 対象 | 担当 | 方法 |
-|------|------|------|
-| Web アプリ（品質ゲート） | GitHub Actions | lint、型チェック |
-| Web アプリ（デプロイ） | Amplify Hosting | Git push で自動 |
-| エージェント（品質ゲート） | GitHub Actions | lint、インポート確認 |
-| エージェント（デプロイ） | AgentCore CLI | `agentcore deploy` |
-
-## Kiro + Agent Toolkit for AWS
-
-[Agent Toolkit for AWS](https://github.com/aws/agent-toolkit-for-aws) の MCP サーバーを設定済みです。Kiro から AWS ドキュメント検索、スキル検索、CLI 実行が利用できます。Skills はオンデマンド検索されるためローカルインストール不要です。
-
----
-
-## サンプルの除去
-
-テンプレートから自分のプロジェクトを始める際:
-
-**フロントエンド:**
-1. `src/app/sample/` を削除
-2. `src/components/agent/` を削除（エージェント不使用の場合）
-3. `src/lib/agent/` を削除（エージェント不使用の場合）
-4. `src/app/api/copilotkit/` を削除（エージェント不使用の場合）
-5. `amplify/data/resource.ts` の `Todo` モデルを自分のモデルに置き換え
-
-**エージェント（使わない場合）:** `agents/` ディレクトリごと削除
-
-**エージェント（使う場合）:** `agents/app/sample_agent/` を参考に新規エージェントを作成
-
-## 詳細ドキュメント
-
-| ドキュメント | 内容 |
-|-------------|------|
-| [docs/setup.md](docs/setup.md) | セットアップ詳細・前提条件 |
-| [docs/deployment.md](docs/deployment.md) | デプロイ手順の詳細（Amplify + AgentCore + コンピューティングロール） |
-| [docs/kiro-usage.md](docs/kiro-usage.md) | Kiro の steering/skills の使い方 |
-| [docs/sample/](docs/sample/) | サンプルページの仕組み |
-| [agents/README.md](agents/README.md) | エージェント開発の詳細 |
+計測完了後に記入する。
