@@ -59,3 +59,37 @@
 ## F-09 CloudWatch のディメンション（NextGen）
 
 - 何が起きたか: `SearchOCU` / `IndexingOCU` はコレクション単位ではなく、ディメンション `ClientId` + `CollectionGroupId` + `CollectionGroupName` で出る（namespace `AWS/AOSS`）。コレクション単位のメトリクスは `SearchRequestCount` などで、OCU は出ない。
+
+## F-10 OCU が 0 に戻る時間と、CloudWatch の見方
+
+- 何が起きたか: 検索 OCU（`SearchOCU`）は、最後のリクエストから約 10 分後に 0 になった（`docs/results/a2_ocu_timeline.txt`、5 分粒度）。インデックス OCU（`IndexingOCU`）は、同期の約 5 分後に 0 になった。復帰時の検索 OCU は 2、インデックス OCU は 1 で、公式の記述（検索 2 ワーカー、インデックス 1 ワーカー）と一致する。
+- 落とし穴: 「試行直前 5 分の最大値」を OCU 状態にすると、0 に落ちる直前の 2.0 を拾って常に 2.0 に見える（`a2` の 5 試行すべてで `ocu_before_search_max=2.0`）。
+- 回避策: 最小値を併記する（`ocu_before_search_min`）。撮り直した試行では 0.0 を確認した。
+
+## F-11 ベースラインでも LLM が `warm_up_kb` を自発的に呼ぶことがある
+
+- 何が起きたか: システムプロンプトに指示がないのに、`warm_up_kb` ツールが登録されていると、1/5 試行（`a2-none-02`）で LLM が `warm_up_kb` を呼んでから `search_kb` を呼んだ。ウォームアップ開始から検索開始まで約 2 秒で、Retrieve は 13,075 ms だった。
+- 回避策: `none` モードではツールを登録しない（段階 1 では `KB_ENABLE_WARMUP_TOOL=0`、段階 2 で `warmupMode` ごとの切替に置換）。該当試行は撮り直した（`a2r-none-01`）。
+
+## F-12 コンテナのベースイメージと `.python-version` の不一致で `agentcore dev` が起動しない
+
+- 何が起きたか: テンプレートの Dockerfile は `python:3.12-slim-trixie`。`.python-version` に 3.13 を置いたため、イメージ内の `uv sync` が 3.13 を別途取得し、非 root ユーザーから見えず次のエラーになった。
+
+  ```
+  Fatal Python error: Failed to import encodings module
+  ModuleNotFoundError: No module named 'encodings'
+  ```
+- 回避策: Dockerfile のベースを `python:3.13-slim-trixie` に変更した。
+
+## F-13 `agentcore dev`（Container）は Docker デーモンが必要
+
+- 何が起きたか: Docker が停止していると次のエラーになった。
+
+  ```
+  Cannot connect to the Docker daemon at unix:///Users/okamasa/.docker/run/docker.sock. Is the docker daemon running?
+  ```
+- 回避策: Docker Desktop を起動する。
+
+## F-14 OCU 0 からの初回検索（Retrieve）の待ち時間（段階 1 の実測）
+
+- 何が起きたか: 15 分アイドル後の初回 Retrieve が 12.6〜16.2 秒かかった（5 回、中央値 13.7 秒）。2 回目以降は約 0.5 秒。先行記事の 13〜16 秒と同水準。詳細は `docs/results/stage1_summary.md`。

@@ -30,9 +30,10 @@ def get_ocu(state: dict, minutes: int = 15, end: dt.datetime | None = None) -> d
             r = cw.get_metric_statistics(
                 Namespace="AWS/AOSS", MetricName=metric, Dimensions=_group_dims(state),
                 StartTime=end - dt.timedelta(minutes=minutes), EndTime=end, Period=60,
-                Statistics=["Maximum"])
+                Statistics=["Maximum", "Minimum"])
             pts = sorted(r["Datapoints"], key=lambda p: p["Timestamp"])
             out[metric] = {"max": max((p["Maximum"] for p in pts), default=None),
+                           "min": min((p["Minimum"] for p in pts), default=None),
                            "last": pts[-1]["Maximum"] if pts else None, "n": len(pts)}
         except Exception as e:  # noqa: BLE001  CloudWatch 権限/遅延で取れない場合も計測は続行
             out[metric] = {"error": f"{type(e).__name__}: {e}"}

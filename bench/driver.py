@@ -23,7 +23,7 @@ from agui_client import run_local
 from cost_guard import CostGuard
 from ocu_metrics import get_ocu
 
-FIELDS = ["trial_id", "pattern", "scenario", "session_id", "ocu_before_search_max", "ocu_before_indexing_max",
+FIELDS = ["trial_id", "pattern", "scenario", "session_id", "ocu_before_search_max", "ocu_before_search_min", "ocu_before_indexing_max",
           "client_first_event_s", "client_last_event_s", "retrieve_ms", "search_start_ts", "warmup_start_ts",
           "warmup_done_ts", "warmup_before_search", "warm_up_called", "kb_used", "empty_shot", "missed", "late",
           "idle_wait_min", "est_cost_total_usd", "error", "turns_json"]
@@ -94,6 +94,7 @@ def run_trial(args, trial: dict, scenario: dict, state: dict, guard: CostGuard, 
         "trial_id": trial["trial_id"], "pattern": trial["pattern"], "scenario": trial["scenario"],
         "session_id": session,
         "ocu_before_search_max": ocu.get("SearchOCU", {}).get("max"),
+        "ocu_before_search_min": ocu.get("SearchOCU", {}).get("min"),
         "ocu_before_indexing_max": ocu.get("IndexingOCU", {}).get("max"),
         "client_first_event_s": None if kb_res is None else kb_res.first_s,
         "client_last_event_s": None if kb_res is None else kb_res.last_s,

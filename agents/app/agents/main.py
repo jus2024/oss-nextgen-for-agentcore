@@ -14,7 +14,8 @@ SYSTEM_PROMPT = """あなたはサンプル商事株式会社の社内アシス�
 社内規程・手続・制度・申請に関する質問には、必ず search_kb で規程を検索し、その内容だけを根拠に日本語で簡潔に答えてください。
 雑談には検索せずに答えてください。"""
 
-tools = [search_kb, warm_up_kb]
+# ベースライン（none）計測では KB_ENABLE_WARMUP_TOOL=0 でウォームアップツールを外す（段階2で warmupMode ごとの切替に置換）
+tools = [search_kb] if os.environ.get("KB_ENABLE_WARMUP_TOOL", "1") == "0" else [search_kb, warm_up_kb]
 
 agent = Agent(
     model=load_model(),
