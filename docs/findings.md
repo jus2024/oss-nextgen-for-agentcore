@@ -130,3 +130,29 @@
 ## F-20 init と発話は、同じ runtimeSessionId なら同じ microVM で処理された
 
 - 何が起きたか: `invoke_agent_runtime` の `runtimeSessionId` を AG-UI の `threadId` と同じ値（33 文字以上）にすると、init、各発話、status の応答に含めたプロセス識別子（`boot_id`）がすべて一致した。ウォームアップ状態（プロセス内メモリ）もセッション内で引き継がれた。
+
+## F-21 テンプレートの `package-lock.json` が `package.json` と一致せず、`npm ci` が失敗する
+
+- 何が起きたか: Amplify Hosting のビルド（`amplify.yml`）と同じ `npm ci` が次のエラーで止まった。
+
+  ```
+  npm error `npm ci` can only install packages when your package.json and package-lock.json or npm-shrinkwrap.json are in sync. Please update your lock file with `npm install` before continuing.
+  npm error Invalid: lock file's @aws-sdk/types@3.973.12 does not satisfy @aws-sdk/types@3.975.2
+  npm error Invalid: lock file's @smithy/types@4.14.3 does not satisfy @smithy/types@4.21.0
+  ```
+- 回避策: `npm install` で lock ファイルを作り直した。
+
+## F-22 テンプレートの API Route はセッション ID を送らない
+
+- 何が起きたか: テンプレートの `sigv4Fetch` は `X-Amzn-Bedrock-AgentCore-Runtime-Session-Id` を付けない（Memory 用の TODO コメントのみ）。付けないと、init と以降の発話が同じ microVM に届く保証がなく、プロセス内に持つウォームアップ状態を共有できない。
+- 回避策: AG-UI の `threadId` を runtimeSessionId として署名対象ヘッダーに入れた（`src/lib/agent/agentcoreFetch.ts`。33 文字未満なら延長）。CopilotKit の threadId は UUID（36 文字）。
+
+## F-23 `NEXT_PUBLIC_AGENTCORE_RUNTIME_ARN` はビルド時に埋め込まれる
+
+- 何が起きたか: `NEXT_PUBLIC_` 接頭辞の環境変数は Next.js のビルド時にインライン化されるため、API Route（サーバー側）でもビルド時の値が使われた。ビルド後に値を変えても反映されない。
+- 回避策: Amplify Hosting ではビルド前に環境変数を設定する。
+
+## F-24 CopilotKit v2 の `connectAgent` は HttpAgent ではリクエストを送らない
+
+- 何が起きたか: ページ表示時に CopilotKit が呼ぶ `connectAgent` は、`@ag-ui/client` の `HttpAgent` では `connect()` が NotSupported になり、AgentCore には何も届かない。画面を開いた時点の init は、別途送る必要がある。
+- 対応: init と状態確認（status）は `/api/warmup` から送る。チャットの run とは別のリクエストなので、同じスレッドの run の重複（ag-ui-strands が拒否する）とも衝突しない。

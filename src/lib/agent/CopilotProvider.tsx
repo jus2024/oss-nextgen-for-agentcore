@@ -6,6 +6,19 @@ import { useState, useEffect, type ReactNode } from "react";
 
 interface CopilotProviderProps {
   children: ReactNode;
+  /** AG-UI の forwardedProps としてエージェントに渡す値（例: warmupMode） */
+  properties?: Record<string, unknown>;
+}
+
+/** Cognito のアクセストークンを Bearer ヘッダーとして返す（未設定なら空）。 */
+export async function getAuthHeaders(): Promise<Record<string, string>> {
+  try {
+    const session = await fetchAuthSession();
+    const token = session.tokens?.accessToken?.toString();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -14,29 +27,14 @@ interface CopilotProviderProps {
  * /api/copilotkit が CopilotKit Runtime として動作し、AgentCore Runtime にプロキシする。
  * 認証は Amplify の Cognito トークンを Bearer ヘッダーとして渡す。
  */
-export function CopilotProvider({ children }: CopilotProviderProps) {
+export function CopilotProvider({ children, properties }: CopilotProviderProps) {
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-
-    async function loadToken() {
-      try {
-        const session = await fetchAuthSession();
-        const token = session.tokens?.accessToken?.toString();
-        if (!cancelled) {
-          setHeaders(
-            token ? { Authorization: `Bearer ${token}` } : {},
-          );
-        }
-      } catch {
-        if (!cancelled) {
-          setHeaders({});
-        }
-      }
-    }
-
-    loadToken();
+    getAuthHeaders().then((h) => {
+      if (!cancelled) setHeaders(h);
+    });
     return () => { cancelled = true; };
   }, []);
 
@@ -52,6 +50,7 @@ export function CopilotProvider({ children }: CopilotProviderProps) {
     <CopilotKit
       runtimeUrl="/api/copilotkit"
       headers={headers}
+      properties={properties}
       agent="sample_agent"
     >
       {children}
