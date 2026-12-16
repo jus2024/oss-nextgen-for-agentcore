@@ -54,4 +54,9 @@ notes/
 
 # Legacy (Starter Toolkit)
 agents/.bedrock_agentcore.yaml
-agents/.bedrock_agentcore/
+agents/.bedrock_agentcore/# NextGen ウォームアップ検証
+.env
+.state/
+bench/state/
+bench/.venv/
+scripts/.venv/
