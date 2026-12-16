@@ -12,4 +12,4 @@ cdk/node_modules/
 .cache/*
 
 # Exception: Commit the State
-!.cli/deployed-state.json
+# deployed-state.json はアカウント ID と ARN を含むためコミットしない（nextgen-warmup）
