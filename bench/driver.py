@@ -75,6 +75,7 @@ def run_trial(args, trial: dict, scenario: dict, state: dict, guard: CostGuard, 
         if r.error:
             err = r.error
         if turn["kb"]:
+            kb_res = r
     t_end = time.time()
     time.sleep(3)  # ウォームアップ完了ログの書き込み待ち
     ev = read_server_events(Path(args.event_log), t_trial0, time.time())
