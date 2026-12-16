@@ -113,6 +113,24 @@ export class AgentCoreStack extends Stack {
     }
     this.application = new AgentCoreApplication(this, 'Application', appProps as any);
 
+    // nextgen-warmup 検証: 実行ロールに KB 検索の最小権限を追加する（高感度変更。レビュー対象）。
+    // KB ID は環境変数に置かず、起動時に名前（nextgen-warmup-kb）で解決する。
+    for (const env of this.application.environments.values()) {
+      env.runtime.role.addToPrincipalPolicy(
+        new iam.PolicyStatement({
+          sid: 'NextgenWarmupKbRetrieve',
+          actions: ['bedrock:Retrieve'],
+          resources: [`arn:aws:bedrock:${this.region}:${this.account}:knowledge-base/*`],
+        })
+      );
+      env.runtime.role.addToPrincipalPolicy(
+        new iam.PolicyStatement({
+          sid: 'NextgenWarmupKbList',
+          actions: ['bedrock:ListKnowledgeBases'],
+          resources: ['*'],
+        })
+      );
+    }
     // Create AgentCoreMcp if there are gateways configured
     if (mcpSpec?.agentCoreGateways && mcpSpec.agentCoreGateways.length > 0) {
       new AgentCoreMcp(this, 'Mcp', {

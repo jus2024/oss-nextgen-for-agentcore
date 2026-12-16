@@ -31,8 +31,19 @@ class RetrieveBackend:
     name = "retrieve"
 
     def __init__(self) -> None:
-        self.kb_id = os.environ["KB_ID"]
+        self.kb_id = os.environ.get("KB_ID") or self._resolve_kb_id()
         self.client = boto3.client("bedrock-agent-runtime", region_name=REGION)
+
+    @staticmethod
+    def _resolve_kb_id() -> str:
+        """KB_ID が未設定なら KB_NAME（既定 nextgen-warmup-kb）で探す。デプロイ設定に ID を残さないため。"""
+        name = os.environ.get("KB_NAME", "nextgen-warmup-kb")
+        ba = boto3.client("bedrock-agent", region_name=REGION)
+        for page in ba.get_paginator("list_knowledge_bases").paginate():
+            for kb in page["knowledgeBaseSummaries"]:
+                if kb["name"] == name:
+                    return kb["knowledgeBaseId"]
+        raise RuntimeError(f"knowledge base '{name}' not found in {REGION}")
 
     def search(self, query: str, top_k: int = 5) -> list[Hit]:
         r = self.client.retrieve(

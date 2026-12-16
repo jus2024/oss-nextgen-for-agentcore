@@ -1,8 +1,7 @@
 from strands import tool
 
-from . import events
+from . import events, warmup
 from .backends import timed_search
-from .warmup import get_service
 
 
 @tool
@@ -20,4 +19,5 @@ def search_kb(query: str) -> str:
 @tool
 def warm_up_kb() -> str:
     """ナレッジベース検索の待ち時間を減らすため、事前のダミー検索を非同期で開始する。すぐに戻る。"""
-    return f"warm-up {get_service().fire('tool')}"
+    events.record("warm_up_tool_called")
+    return f"warm-up {warmup.get_service().fire(warmup.current_session, 'agent')}"
