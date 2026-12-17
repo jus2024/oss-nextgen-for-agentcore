@@ -124,6 +124,22 @@ scripts/.venv/bin/python scripts/teardown.py                       # 削除対�
 scripts/.venv/bin/python scripts/teardown.py --execute [--amplify-app-id <AMPLIFY_APP_ID>]
 ```
 
+## 結果の要約（段階 2、AgentCore Runtime、各 20 試行）
+
+| パターン | Retrieve 中央値 | 回答完了 中央値 | 検索前にウォームアップ完了 |
+|---|---|---|---|
+| none | 14.5 秒 | 19.3 秒 | - |
+| fixed | 1.3 秒 | 5.2 秒 | 11/16 |
+| agent | 10.4 秒 | 14.6 秒 | 0/16（見逃し 0、空打ち 0） |
+
+詳細は [docs/results/stage2_summary.md](docs/results/stage2_summary.md)。
+
 ## 費用の実績
 
-計測完了後に記入する。
+| 項目 | 金額 | 出典 |
+|---|---|---|
+| 見積り OCU 費用（段階 2 の 60 試行） | $5.07 | `bench/cost_guard.py`（$0.24/OCU-hour の仮値、検索 OCU 2 × 試行時間 + 10 分） |
+| Amazon OpenSearch Service（実績、途中） | $0.72 | Cost Explorer、2026-12-16（UTC）分のみ |
+| Claude Sonnet 4.6（実績、途中） | $0.24 | 同上 |
+
+Cost Explorer の反映が遅れるため、2026-12-17 分を含む最終値は後日確認する（findings F-27）。
