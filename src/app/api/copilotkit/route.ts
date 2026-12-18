@@ -2,6 +2,7 @@ import { CopilotRuntime, ExperimentalEmptyAdapter, copilotRuntimeNextJSAppRouter
 import { HttpAgent } from "@ag-ui/client";
 import { NextRequest } from "next/server";
 import { buildInvocationUrl, sigv4Fetch } from "@/src/lib/agent/agentcoreFetch";
+import { verifyRequest } from "@/src/lib/agent/verifyAuth";
 
 /**
  * CopilotKit Runtime API Route
@@ -31,12 +32,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // フロントエンドの Cognito トークン存在チェック
-  const authHeader = req.headers.get("authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) {
+  // Cognito アクセストークンの検証（署名・発行者・client_id・有効期限）
+  const auth = await verifyRequest(req);
+  if (!auth.ok) {
     return new Response(
-      JSON.stringify({ error: "Unauthorized" }),
-      { status: 401, headers: { "Content-Type": "application/json" } },
+      JSON.stringify({ error: auth.error }),
+      { status: auth.status, headers: { "Content-Type": "application/json" } },
     );
   }
 

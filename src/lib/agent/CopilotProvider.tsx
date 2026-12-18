@@ -52,6 +52,8 @@ export function CopilotProvider({ children, properties }: CopilotProviderProps) 
       headers={headers}
       properties={properties}
       agent="sample_agent"
+      enableInspector={false}
+      showDevConsole={false}
     >
       {children}
     </CopilotKit>

@@ -180,3 +180,14 @@
   ```
 - 原因: IAM の伝播待ち（信頼ポリシーの内容は変えずに成功した）。
 - 回避策: `scripts/amplify_compute_role.py` で 10 秒間隔の再試行を入れた。
+
+## F-29 テンプレートの API Route は Cognito トークンの存在しか確認しない
+
+- 何が起きたか: `/api/copilotkit` は `Authorization: Bearer ` で始まるかだけを見ていた。公開 URL に対して、でたらめなトークン（`Bearer x`）で AgentCore まで届いた（LLM 費用と OCU の起動を第三者が発生させられる）。
+- 回避策: `aws-jwt-verify` で Cognito のアクセストークンを検証する（署名、発行者、client_id、`token_use=access`、有効期限）。User Pool の情報は、ビルドで生成される `amplify_outputs.json` から読み、読めない場合は拒否する（`src/lib/agent/verifyAuth.ts`）。確認: トークンなし・でたらめ・形式だけの JWT・ID トークンは 401、正しいアクセストークンは 200。
+
+## F-30 CopilotKit v2 のチャットが崩れる（スタイルの読み込み先と CSS レイヤー）
+
+- 何が起きたか: v2 の `CopilotChat` を使いながら v1 のスタイル（`@copilotkit/react-ui/styles.css`）を読み込んでいたため、入力欄やボタンがほぼ素の HTML で表示された。v2 のスタイル（`@copilotkit/react-core/v2/styles.css`）に変えても、メッセージの余白と中央寄せが効かなかった。
+- 原因: テンプレートの `globals.css` の `* { margin: 0; padding: 0 }` がレイヤー外にあり、Tailwind v4 の `@layer utilities` に入っている CopilotKit のユーティリティ（`mx-auto`、`px-*` など）より優先された。
+- 回避策: リセットを `@layer reset` に入れた。あわせて、開発用インスペクタ（右上の「CopilotKit 2.0 is almost here」）を `enableInspector={false}` で消した。

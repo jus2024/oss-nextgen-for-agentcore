@@ -1,10 +1,16 @@
-/* ベーススタイル */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* ベーススタイル
+ * リセットは @layer に入れる。レイヤー外に置くと、CopilotKit v2（Tailwind v4、@layer utilities）の
+ * margin / padding ユーティリティより強くなり、チャットの余白と中央寄せが崩れる。
+ * このファイルは最初に読み込まれるので、reset が最も優先度の低いレイヤーになる。 */
+@layer reset;
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 :root {
@@ -22,7 +28,8 @@
   --radius: 8px;
 }
 
-@media (prefers-color-scheme: dark) {
+/* ダークモードは無効化（検証画面の配色はライト前提で、CopilotKit のチャットもライトで描画されるため） */
+@media (prefers-color-scheme: dark) and (not all) {
   :root {
     --color-text: #e0e0e0;
     --color-text-secondary: #aaa;
@@ -44,6 +51,7 @@ body {
   line-height: 1.6;
 }
 
+@layer reset {
 a {
   color: var(--color-primary);
   text-decoration: none;
@@ -52,7 +60,9 @@ a {
 a:hover {
   text-decoration: underline;
 }
+}
 
+@layer reset {
 code {
   font-family: var(--font-mono);
   font-size: 0.9em;
@@ -60,4 +70,5 @@ code {
   border: 1px solid var(--color-border);
   border-radius: 4px;
   padding: 0.15em 0.4em;
+}
 }

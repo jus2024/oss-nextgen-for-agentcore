@@ -1,7 +1,7 @@
 "use client";
 
 import { CopilotChat, useAgent } from "@copilotkit/react-core/v2";
-import "@copilotkit/react-ui/styles.css";
+import "@copilotkit/react-core/v2/styles.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CopilotProvider, getAuthHeaders } from "@/src/lib/agent/CopilotProvider";
 import styles from "./WarmupChatSection.module.css";
@@ -24,16 +24,36 @@ interface TurnTiming {
   tools: string[];
 }
 
-const MODE_LABELS: Record<WarmupMode, { label: string; help: string }> = {
-  none: { label: "なし", help: "ウォームアップしない（基準）" },
-  fixed: { label: "固定", help: "画面を開いた時点と最初の発話でウォームアップ" },
-  agent: { label: "エージェント判断", help: "会話から KB を使いそうだとエージェントが判断した時点でウォームアップ" },
-};
+const MODES: { value: WarmupMode; label: string; help: string }[] = [
+  { value: "none", label: "なし", help: "ウォームアップしません（基準）。OCU が 0 なら、最初の検索で 10〜30 秒待ちます。" },
+  { value: "fixed", label: "固定", help: "画面を開いた時点と最初の発話で、ダミー検索を先に投げます。" },
+  { value: "agent", label: "エージェント判断", help: "社内規程の話題になりそうだとエージェントが判断した時点で、自分でダミー検索を投げます。" },
+];
 
-const STATUS_LABELS: Record<WarmupStatus, string> = {
-  none: "未実施",
-  running: "実行中",
-  done: "完了",
+const STATUS_LABELS: Record<WarmupStatus, string> = { none: "未実施", running: "実行中", done: "完了" };
+const SOURCE_LABELS: Record<string, string> = {
+  init: "画面表示時",
+  first_utterance: "最初の発話",
+  agent: "エージェントの判断",
+};
+const SCALE_MS = 30_000; // 所要時間バーの目盛り（30 秒）
+
+const CHAT_LABELS = {
+  chatInputPlaceholder: "例: 経費精算規程の承認権者は誰ですか？",
+  chatDisclaimerText: "回答は合成した社内規程（検証用）にもとづきます。",
+  welcomeMessageText: "社内規程について質問してください。雑談から始めても構いません。",
+  modalHeaderTitle: "社内規程アシスタント",
+  chatInputToolbarAddButtonLabel: "添付",
+  chatInputToolbarToolsButtonLabel: "ツール",
+  assistantMessageToolbarCopyMessageLabel: "コピー",
+  assistantMessageToolbarCopyCodeLabel: "コードをコピー",
+  assistantMessageToolbarCopyCodeCopiedLabel: "コピーしました",
+  assistantMessageToolbarThumbsUpLabel: "良い回答",
+  assistantMessageToolbarThumbsDownLabel: "良くない回答",
+  assistantMessageToolbarReadAloudLabel: "読み上げ",
+  assistantMessageToolbarRegenerateLabel: "再生成",
+  userMessageToolbarCopyMessageLabel: "コピー",
+  userMessageToolbarEditMessageLabel: "編集",
 };
 
 function newThreadId(): string {
@@ -51,19 +71,111 @@ async function callWarmup(threadId: string, mode: WarmupMode, action: "init" | "
   return body.state?.warmup ?? null;
 }
 
-function formatSeconds(ms: number | null): string {
+function sec(ms: number | null): string {
   return ms === null ? "-" : `${(ms / 1000).toFixed(1)} 秒`;
 }
 
-/** チャット本体。CopilotKit のコンテキスト内で使う。 */
+/** 1 秒ごとに再描画するための現在時刻 */
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [active]);
+  return now;
+}
+
+function WarmupCard({ warmup, initMs }: { warmup: WarmupState; initMs: number | null }) {
+  const now = useNow(warmup.status === "running");
+  const elapsedMs =
+    warmup.started_at == null
+      ? null
+      : ((warmup.done_at ?? now / 1000) - warmup.started_at) * 1000;
+
+  return (
+    <section className={styles.card} aria-labelledby="warmup-card-title">
+      <h2 id="warmup-card-title" className={styles.cardTitle}>ウォームアップ</h2>
+      <div className={styles.statusLine}>
+        <span className={`${styles.badge} ${styles[`badge_${warmup.status}`]}`} role="status" aria-live="polite">
+          {warmup.status === "running" && <span className={styles.spinner} aria-hidden="true" />}
+          {STATUS_LABELS[warmup.status]}
+        </span>
+        {elapsedMs !== null && (
+          <span className={styles.elapsed}>
+            {warmup.status === "running" ? "経過 " : "所要 "}
+            {sec(elapsedMs)}
+          </span>
+        )}
+      </div>
+      <dl className={styles.facts}>
+        <div>
+          <dt>起点</dt>
+          <dd>{warmup.source ? (SOURCE_LABELS[warmup.source] ?? warmup.source) : "-"}</dd>
+        </div>
+        <div>
+          <dt>init 応答</dt>
+          <dd>{sec(initMs)}</dd>
+        </div>
+      </dl>
+      {warmup.error && <p className={styles.error}>{warmup.error}</p>}
+    </section>
+  );
+}
+
+function TimingsCard({ turns }: { turns: TurnTiming[] }) {
+  return (
+    <section className={styles.card} aria-labelledby="timings-card-title">
+      <h2 id="timings-card-title" className={styles.cardTitle}>回答の所要時間</h2>
+      {turns.length === 0 ? (
+        <p className={styles.muted}>まだ回答がありません。</p>
+      ) : (
+        <ol className={styles.turns}>
+          {[...turns].reverse().map((t) => {
+            const usedKb = t.tools.includes("search_kb");
+            return (
+              <li key={t.id} className={styles.turn}>
+                <div className={styles.turnHead}>
+                  <span className={styles.turnNo}>#{t.id}</span>
+                  <span className={styles.turnTotal}>{sec(t.totalMs)}</span>
+                  <span className={styles.turnFirst}>最初の文字 {sec(t.firstTextMs)}</span>
+                </div>
+                <div
+                  className={styles.bar}
+                  role="img"
+                  aria-label={`完了まで ${sec(t.totalMs)}`}
+                >
+                  <span
+                    className={`${styles.barFill} ${usedKb ? styles.barKb : ""}`}
+                    style={{ width: `${Math.min(100, (t.totalMs / SCALE_MS) * 100)}%` }}
+                  />
+                </div>
+                {t.tools.length > 0 && (
+                  <ul className={styles.tools} aria-label="使ったツール">
+                    {t.tools.map((name, i) => (
+                      <li key={`${name}-${i}`} className={styles.tool}>{name}</li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <p className={styles.scaleNote}>バーの全幅は 30 秒。色付きは KB 検索あり。</p>
+    </section>
+  );
+}
+
+/** チャット本体と計測パネル。CopilotKit のコンテキスト内で使う。 */
 function WarmupChat({ threadId, mode }: { threadId: string; mode: WarmupMode }) {
   const { agent } = useAgent({ agentId: "sample_agent" });
   const [warmup, setWarmup] = useState<WarmupState>({ status: "none" });
   const [turns, setTurns] = useState<TurnTiming[]>([]);
   const [initMs, setInitMs] = useState<number | null>(null);
-  const run = useRef<{ start: number; firstText: number | null; tools: string[] } | null>(null);
+  const run = useRef<{ start: number; started: boolean; firstText: number | null; tools: string[] } | null>(null);
 
-  // (a) 画面を開いた時点の init。none / agent でも送り、状態の初期値を取得する（エージェント側は fixed のときだけ起動する）。
+  // 画面を開いた時点の init（エージェント側は fixed のときだけウォームアップを起動する）
   useEffect(() => {
     let cancelled = false;
     const t0 = performance.now();
@@ -88,7 +200,10 @@ function WarmupChat({ threadId, mode }: { threadId: string; mode: WarmupMode }) 
   useEffect(() => {
     const sub = agent.subscribe({
       onRunInitialized: () => {
-        run.current = { start: performance.now(), firstText: null, tools: [] };
+        run.current = { start: performance.now(), started: false, firstText: null, tools: [] };
+      },
+      onRunStartedEvent: () => {
+        if (run.current) run.current.started = true;
       },
       onTextMessageContentEvent: () => {
         if (run.current && run.current.firstText === null) run.current.firstText = performance.now();
@@ -103,7 +218,8 @@ function WarmupChat({ threadId, mode }: { threadId: string; mode: WarmupMode }) 
       onRunFinalized: () => {
         const r = run.current;
         run.current = null;
-        if (!r) return;
+        // ページ表示時の connect（AgentCore には送られない）は RUN_STARTED が来ないので記録しない
+        if (!r || !r.started) return;
         const end = performance.now();
         setTurns((prev) => [
           ...prev,
@@ -119,59 +235,14 @@ function WarmupChat({ threadId, mode }: { threadId: string; mode: WarmupMode }) 
     return () => sub.unsubscribe();
   }, [agent]);
 
-  const warmupSeconds =
-    warmup.started_at && warmup.done_at ? `${(warmup.done_at - warmup.started_at).toFixed(1)} 秒` : null;
-
   return (
-    <div className={styles.layout}>
+    <div className={styles.body}>
       <div className={styles.chat}>
-        <CopilotChat
-          agentId="sample_agent"
-          threadId={threadId}
-          labels={{
-            chatInputPlaceholder: "例: 経費精算規程の承認権者は誰ですか？",
-          }}
-        />
+        <CopilotChat agentId="sample_agent" threadId={threadId} labels={CHAT_LABELS} />
       </div>
-
       <aside className={styles.panel} aria-label="計測">
-        <h3 className={styles.panelTitle}>ウォームアップ</h3>
-        <p className={styles.statusRow}>
-          <span className={`${styles.badge} ${styles[`badge_${warmup.status}`]}`} role="status" aria-live="polite">
-            {STATUS_LABELS[warmup.status]}
-          </span>
-          {warmup.source && <span className={styles.muted}>起点: {warmup.source}</span>}
-        </p>
-        {warmupSeconds && <p className={styles.muted}>所要 {warmupSeconds}</p>}
-        {warmup.error && <p className={styles.error}>{warmup.error}</p>}
-        <p className={styles.muted}>init 応答: {formatSeconds(initMs)}</p>
-
-        <h3 className={styles.panelTitle}>回答の所要時間</h3>
-        {turns.length === 0 ? (
-          <p className={styles.muted}>まだ回答がありません。</p>
-        ) : (
-          <table className={styles.table}>
-            <caption className={styles.srOnly}>回答ごとの所要時間</caption>
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">最初の文字</th>
-                <th scope="col">完了</th>
-                <th scope="col">ツール</th>
-              </tr>
-            </thead>
-            <tbody>
-              {turns.map((t) => (
-                <tr key={t.id}>
-                  <td>{t.id}</td>
-                  <td>{formatSeconds(t.firstTextMs)}</td>
-                  <td>{formatSeconds(t.totalMs)}</td>
-                  <td>{t.tools.length ? t.tools.join(", ") : "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <WarmupCard warmup={warmup} initMs={initMs} />
+        <TimingsCard turns={turns} />
       </aside>
     </div>
   );
@@ -202,38 +273,44 @@ export default function WarmupChatSection({ runtimeArn }: WarmupChatSectionProps
     );
   }
 
+  const current = MODES.find((m) => m.value === mode)!;
+
   return (
-    <section className={styles.section} aria-labelledby="warmup-chat-title">
-      <h2 id="warmup-chat-title" className={styles.title}>社内規程アシスタント（ウォームアップ検証）</h2>
+    <div className={styles.app}>
+      <div className={styles.controls}>
+        <fieldset className={styles.modeGroup}>
+          <legend className={styles.modeLegend}>ウォームアップのモード</legend>
+          <div className={styles.segmented}>
+            {MODES.map((m) => (
+              <label key={m.value} className={styles.segment}>
+                <input
+                  type="radio"
+                  name="warmup-mode"
+                  value={m.value}
+                  checked={mode === m.value}
+                  onChange={() => changeMode(m.value)}
+                  className={styles.segmentInput}
+                />
+                <span className={styles.segmentLabel}>{m.label}</span>
+              </label>
+            ))}
+          </div>
+          <p className={styles.modeHelp} aria-live="polite">{current.help}</p>
+        </fieldset>
 
-      <fieldset className={styles.modes}>
-        <legend className={styles.legend}>ウォームアップのモード</legend>
-        {(Object.keys(MODE_LABELS) as WarmupMode[]).map((m) => (
-          <label key={m} className={styles.modeOption}>
-            <input
-              type="radio"
-              name="warmup-mode"
-              value={m}
-              checked={mode === m}
-              onChange={() => changeMode(m)}
-              aria-describedby={`mode-help-${m}`}
-            />
-            <span className={styles.modeLabel}>{MODE_LABELS[m].label}</span>
-            <span id={`mode-help-${m}`} className={styles.muted}>{MODE_LABELS[m].help}</span>
-          </label>
-        ))}
-      </fieldset>
-
-      <div className={styles.toolbar}>
-        <span className={styles.muted}>セッション: {threadId.slice(0, 8)}…</span>
-        <button type="button" className={styles.button} onClick={() => setThreadId(newThreadId())}>
-          新しい会話
-        </button>
+        <div className={styles.session}>
+          <span className={styles.muted}>
+            セッション <code className={styles.code}>{threadId.slice(0, 8)}</code>
+          </span>
+          <button type="button" className={styles.button} onClick={() => setThreadId(newThreadId())}>
+            新しい会話
+          </button>
+        </div>
       </div>
 
       <CopilotProvider key={threadId} properties={{ warmupMode: mode }}>
         <WarmupChat threadId={threadId} mode={mode} />
       </CopilotProvider>
-    </section>
+    </div>
   );
 }

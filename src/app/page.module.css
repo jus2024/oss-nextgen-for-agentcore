@@ -56,3 +56,56 @@
   color: var(--color-text-secondary);
   font-size: 0.9rem;
 }
+
+/* ---------- NextGen ウォームアップ検証のアプリ枠 ---------- */
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.headerInner {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0.875rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.appTitle {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.appSubtitle {
+  font-size: 0.8125rem;
+  color: #4b5563;
+}
+
+.content {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 1rem;
+  flex: 1 1 auto;
+}
+
+@media (min-width: 768px) {
+  .headerInner {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.875rem 1.5rem;
+  }
+
+  .content {
+    padding: 1.25rem 1.5rem;
+  }
+}

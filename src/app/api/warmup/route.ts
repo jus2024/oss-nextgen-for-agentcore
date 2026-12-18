@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { buildInvocationUrl, sigv4Fetch } from "@/src/lib/agent/agentcoreFetch";
+import { verifyRequest } from "@/src/lib/agent/verifyAuth";
 
 /**
  * ウォームアップ制御 API Route（init / status）
@@ -20,7 +21,8 @@ function json(body: unknown, status = 200): Response {
 
 export async function POST(req: NextRequest) {
   if (!AGENTCORE_RUNTIME_ARN) return json({ error: "NEXT_PUBLIC_AGENTCORE_RUNTIME_ARN is not configured" }, 500);
-  if (!(req.headers.get("authorization") ?? "").startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
+  const auth = await verifyRequest(req);
+  if (!auth.ok) return json({ error: auth.error }, auth.status);
 
   let input: { threadId?: unknown; mode?: unknown; action?: unknown };
   try {
