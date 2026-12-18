@@ -11,6 +11,7 @@
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 import boto3
@@ -59,7 +60,15 @@ def main() -> None:
         role_arn = iam.get_role(RoleName=ROLE)["Role"]["Arn"]
     iam.put_role_policy(RoleName=ROLE, PolicyName=PREFIX + "invoke-agentcore", PolicyDocument=json.dumps(policy))
     if args.app_id:
-        boto3.client("amplify", region_name=REGION).update_app(appId=args.app_id, computeRoleArn=role_arn)
+        amp = boto3.client("amplify", region_name=REGION)
+        for attempt in range(6):  # 作成直後のロールは IAM の伝播待ちで assume できないことがある（F-28）
+            try:
+                amp.update_app(appId=args.app_id, computeRoleArn=role_arn)
+                break
+            except amp.exceptions.BadRequestException:
+                if attempt == 5:
+                    raise
+                time.sleep(10)
         print("assigned compute role to app", args.app_id)
 
 

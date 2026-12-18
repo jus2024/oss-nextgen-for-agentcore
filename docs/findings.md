@@ -170,3 +170,13 @@
 ## F-27 Cost Explorer の反映は 1 日以上遅れる
 
 - 何が起きたか: 計測の翌日時点で、Cost Explorer には前日（UTC）分の一部しか出ていなかった（Amazon OpenSearch Service $0.72、Claude Sonnet 4.6 $0.24 など）。最終的な費用は 24〜48 時間後に確認する。
+
+## F-28 作成直後のコンピューティングロールを Amplify に割り当てると失敗する
+
+- 何が起きたか: IAM ロールを作った直後に `update_app(computeRoleArn=...)` を呼ぶと、次のエラーになった。約 20 秒後の再試行で成功した。
+
+  ```
+  BadRequestException: An error occurred (BadRequestException) when calling the UpdateApp operation: The compute role provided cannot be assumed by Amplify. Please verify the role exists and has the correct trust relationship.
+  ```
+- 原因: IAM の伝播待ち（信頼ポリシーの内容は変えずに成功した）。
+- 回避策: `scripts/amplify_compute_role.py` で 10 秒間隔の再試行を入れた。
