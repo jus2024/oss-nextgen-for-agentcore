@@ -257,7 +257,7 @@ interface WarmupChatSectionProps {
  * モードを切り替えると新しい会話（新しい threadId = 新しい AgentCore セッション）を始める。
  */
 export default function WarmupChatSection({ runtimeArn }: WarmupChatSectionProps) {
-  const [mode, setMode] = useState<WarmupMode>("fixed");
+  const [mode, setMode] = useState<WarmupMode>("none");
   const [threadId, setThreadId] = useState<string>(() => newThreadId());
 
   const changeMode = useCallback((next: WarmupMode) => {
