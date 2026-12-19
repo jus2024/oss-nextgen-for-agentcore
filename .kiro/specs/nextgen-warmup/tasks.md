@@ -42,13 +42,13 @@
 - [x] 3.1 トップページのチャット UI、init 送信、所要時間表示
 - [x] 3.2 モード切替と STATE イベントによるウォームアップ状態表示
 - [x] 3.3 API Route が `forwardedProps` を通すことの確認、lint と型チェック
-- [ ] 3.4 Amplify Hosting デプロイとコンピューティングロール（`bedrock-agentcore:InvokeAgentRuntime`）。IAM 変更のためレビューを経る
-- [ ] 3.5 **A4**: 3 モードの手動確認
+- [x] 3.4 Amplify Hosting デプロイとコンピューティングロール（`bedrock-agentcore:InvokeAgentRuntime`）。IAM 変更のためレビューを経る
+- [x] 3.5 **A4**: 3 モードの手動確認
 - **停止点 3**: 画面確認の結果を報告
 
 ## 仕上げ
 
 - [x] 4.1 README（再現手順、費用実績、プレースホルダ表記）
-- [ ] 4.2 `docs/findings.md` 最終版（事象 / 何が起きたか / 回避策、エラー原文）
+- [x] 4.2 `docs/findings.md` 最終版（事象 / 何が起きたか / 回避策、エラー原文）
 - [ ] 4.3 teardown 実行（ユーザー確認後）と残存リソース 0 の確認
 - [ ] 4.4 コミットスキャン（アカウント ID / ARN / シークレットの混入チェック）、PR 作成

@@ -124,22 +124,27 @@ scripts/.venv/bin/python scripts/teardown.py                       # 削除対�
 scripts/.venv/bin/python scripts/teardown.py --execute [--amplify-app-id <AMPLIFY_APP_ID>]
 ```
 
-## 結果の要約（段階 2、AgentCore Runtime、各 20 試行）
+## 結果の要約
 
-| パターン | Retrieve 中央値 | 回答完了 中央値 | 検索前にウォームアップ完了 |
+詳細なまとめは [docs/report.md](docs/report.md)。
+
+| モード（段階 2、AgentCore Runtime、各 20 試行） | Retrieve 中央値 | 回答完了 中央値 | 検索前にウォームアップ完了 |
 |---|---|---|---|
 | none | 14.5 秒 | 19.3 秒 | - |
 | fixed | 1.3 秒 | 5.2 秒 | 11/16 |
 | agent | 10.4 秒 | 14.6 秒 | 0/16（見逃し 0、空打ち 0） |
 
-詳細は [docs/results/stage2_summary.md](docs/results/stage2_summary.md)。
+画面（人が入力）では、agent は 2/2 で間に合った（本題の Retrieve 0.87〜1.28 秒）。none では、予告の発話でエージェントが先回りの本検索をし、24〜27 秒待った（[docs/results/ui_trials.md](docs/results/ui_trials.md)）。
 
 ## 費用の実績
 
-| 項目 | 金額 | 出典 |
-|---|---|---|
-| 見積り OCU 費用（段階 2 の 60 試行） | $5.07 | `bench/cost_guard.py`（$0.24/OCU-hour の仮値、検索 OCU 2 × 試行時間 + 10 分） |
-| Amazon OpenSearch Service（実績、途中） | $0.72 | Cost Explorer、2026-12-16（UTC）分のみ |
-| Claude Sonnet 4.6（実績、途中） | $0.24 | 同上 |
+| 項目 | 金額 |
+|---|---|
+| Amazon OpenSearch Service | $5.28 |
+| Claude Sonnet 4.6（Bedrock） | $2.91 |
+| Amazon Bedrock AgentCore | $0.59 |
+| AWS Amplify | $0.46 |
+| CloudWatch、ECR、S3、埋め込み | 約 $0.2 |
+| 合計 | 約 $9.3 |
 
-Cost Explorer の反映が遅れるため、2026-12-17 分を含む最終値は後日確認する（findings F-27）。
+Cost Explorer、2026-12-16〜18（UTC）の途中集計。12-19 以降は未反映。段階 2 の OCU 見積り（$0.24/OCU-hour の仮値）は $5.07。
