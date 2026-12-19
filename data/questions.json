@@ -1,0 +1,122 @@
+[
+  {
+    "id": "q01",
+    "question": "情報セキュリティ規程では、情報資産の取扱いの申請は実施予定日の何日前までに行う必要がありますか？",
+    "expected_doc": "doc-15",
+    "expected_answer": "27日前"
+  },
+  {
+    "id": "q02",
+    "question": "検収規程で、課長に加えて総務部長の承認が必要になる金額の基準はいくらですか？",
+    "expected_doc": "doc-44",
+    "expected_answer": "50,800円"
+  },
+  {
+    "id": "q03",
+    "question": "利益相反管理規程で、利益相反の申告に関する申請書類は何か月間保存しますか？",
+    "expected_doc": "doc-34",
+    "expected_answer": "60か月"
+  },
+  {
+    "id": "q04",
+    "question": "契約管理規程における契約書の締結の承認権者は誰ですか？",
+    "expected_doc": "doc-37",
+    "expected_answer": "部長"
+  },
+  {
+    "id": "q05",
+    "question": "防災管理規程では、防災訓練の実施の申請は実施予定日の何日前までに行う必要がありますか？",
+    "expected_doc": "doc-27",
+    "expected_answer": "3日前"
+  },
+  {
+    "id": "q06",
+    "question": "異動配置規程で、課長に加えて経理部長の承認が必要になる金額の基準はいくらですか？",
+    "expected_doc": "doc-51",
+    "expected_answer": "50,100円"
+  },
+  {
+    "id": "q07",
+    "question": "債権管理規程で、売掛金の回収に関する申請書類は何か月間保存しますか？",
+    "expected_doc": "doc-46",
+    "expected_answer": "60か月"
+  },
+  {
+    "id": "q08",
+    "question": "与信管理規程における与信限度額の設定の承認権者は誰ですか？",
+    "expected_doc": "doc-45",
+    "expected_answer": "総務部長"
+  },
+  {
+    "id": "q09",
+    "question": "固定資産管理規程では、固定資産の取得の申請は実施予定日の何日前までに行う必要がありますか？",
+    "expected_doc": "doc-06",
+    "expected_answer": "22日前"
+  },
+  {
+    "id": "q10",
+    "question": "フレックスタイム規程で、部長に加えて課長の承認が必要になる金額の基準はいくらですか？",
+    "expected_doc": "doc-08",
+    "expected_answer": "20,600円"
+  },
+  {
+    "id": "q11",
+    "question": "時間外労働規程で、時間外労働に関する申請書類は何か月間保存しますか？",
+    "expected_doc": "doc-09",
+    "expected_answer": "6か月"
+  },
+  {
+    "id": "q12",
+    "question": "国内出張旅費規程における国内出張の承認権者は誰ですか？",
+    "expected_doc": "doc-01",
+    "expected_answer": "人事部長"
+  },
+  {
+    "id": "q13",
+    "question": "社内表彰規程では、社内表彰の推薦の申請は実施予定日の何日前までに行う必要がありますか？",
+    "expected_doc": "doc-58",
+    "expected_answer": "4日前"
+  },
+  {
+    "id": "q14",
+    "question": "インシデント対応規程で、課長に加えて経理部長の承認が必要になる金額の基準はいくらですか？",
+    "expected_doc": "doc-25",
+    "expected_answer": "5,500円"
+  },
+  {
+    "id": "q15",
+    "question": "機密文書管理規程で、機密文書の保管に関する申請書類は何か月間保存しますか？",
+    "expected_doc": "doc-18",
+    "expected_answer": "6か月"
+  },
+  {
+    "id": "q16",
+    "question": "文書保存期間規程における帳票の保存期間の承認権者は誰ですか？",
+    "expected_doc": "doc-41",
+    "expected_answer": "部長"
+  },
+  {
+    "id": "q17",
+    "question": "研修規程では、社内研修の受講の申請は実施予定日の何日前までに行う必要がありますか？",
+    "expected_doc": "doc-54",
+    "expected_answer": "2日前"
+  },
+  {
+    "id": "q18",
+    "question": "稟議規程で、総務部長に加えて情報システム部長の承認が必要になる金額の基準はいくらですか？",
+    "expected_doc": "doc-38",
+    "expected_answer": "30,100円"
+  },
+  {
+    "id": "q19",
+    "question": "退職手続規程で、退職手続に関する申請書類は何か月間保存しますか？",
+    "expected_doc": "doc-50",
+    "expected_answer": "12か月"
+  },
+  {
+    "id": "q20",
+    "question": "交際費管理規程における交際費の支出の承認権者は誰ですか？",
+    "expected_doc": "doc-04",
+    "expected_answer": "人事部長"
+  }
+]

@@ -1,0 +1,5 @@
+boto3>=1.40
+opensearch-py>=2.6
+requests
+ruff
+pytest
